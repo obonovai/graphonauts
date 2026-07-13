@@ -1,0 +1,39 @@
+services:
+  orientdb:
+    image: orientdb:3.2
+    container_name: orientdb-graphonaut
+    ports:
+      - "2424:2424"   # binary protocol (aioorient / pyorientdb)
+      - "2480:2480"   # REST + Studio (used to seed the OUser admin record)
+    volumes:
+      - orientdb_data:/orientdb/databases
+      - orientdb_backup:/orientdb/backup
+      - orientdb_config:/orientdb/config
+    environment:
+      ORIENTDB_ROOT_PASSWORD: rootpw
+      # Pin the JVM/server timezone to UTC. OrientDB DATETIME is timezone-naive
+      # (interpreted in the server zone); pinning UTC keeps stored instants
+      # unambiguous and lined up with the UTC epoch-ms canonical form the
+      # cross-engine comparison layer folds every temporal onto.
+      TZ: "UTC"
+      # LDBC SF1's Comment-scale edge phase pushes the working set past a
+      # smaller heap; 12G max gives the JVM room without crowding the 16G
+      # container limit.
+      ORIENTDB_OPTS_MEMORY: "-Xms4G -Xmx12G -DridBag.embeddedToSbtreeBonsaiThreshold=-1"
+    healthcheck:
+      # OrientDB's Java server logs nothing reliable as a "ready" line, so we
+      # probe the binary protocol port directly. ``echo > /dev/tcp/...`` is
+      # bash's TCP socket built-in; succeeds once the listener accepts.
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/2424"]
+      interval: 5s
+      timeout: 2s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+
+volumes:
+  orientdb_data:
+  orientdb_backup:
+  orientdb_config:

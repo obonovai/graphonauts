@@ -1,0 +1,28 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres-graphonaut
+    ports:
+      - "5433:5432"  # host 5433 avoids Homebrew Postgres on 5432
+    environment:
+      POSTGRES_USER: graphonaut
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: graphonaut
+    shm_size: 1gb
+    command:
+      - "postgres"
+      - "-c"
+      - "max_wal_size=4GB"
+      - "-c"
+      - "shared_buffers=1GB"
+      - "-c"
+      - "maintenance_work_mem=512MB"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # data/raw is mounted read-only so COPY ... FROM 'file' can be used if
+      # ever needed; the asyncpg loader uses STDIN by default and does not
+      # require the bind mount for the standard load path.
+      - ../data/raw:/var/lib/snb/raw:ro
+
+volumes:
+  postgres_data:

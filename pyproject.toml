@@ -1,0 +1,101 @@
+[project]
+name = "graphonauts"
+version = "0.1.0"
+description = "Benchmarking framework for graph databases on the LDBC SNB Interactive workload"
+authors = [{name = "Ivona Oboňová", email = "ivonaobonova@gmail.com"}]
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.7",
+    "docker>=7.1",
+    "psutil>=6.1",
+    "matplotlib>=3.10",
+]
+
+[project.optional-dependencies]
+postgres = ["asyncpg>=0.30"]
+neo4j = ["neo4j>=5.27", "neomodel>=5.4"]
+memgraph = ["neo4j>=5.27", "pymgclient>=1.3", "gqlalchemy>=1.5"]
+arangodb = ["python-arango-async>=1.2", "python-arango>=8.0"]
+dgraph = ["pydgraph>=25.2"]
+orientdb = [
+    "aioorient>=1.0",
+    "pyorientdb>=1.0",
+    "aiohttp>=3.10",
+]
+nebulagraph = ["nebula3-python>=3.8.3", "pyyaml>=6"]
+# Minor pinned to the tinkerpop/gremlin-server:3.8.1 image; TinkerPop advises
+# matching client/server minor versions.
+gremlin = ["gremlinpython>=3.8,<3.9"]
+
+[project.scripts]
+graphonauts = "graphonauts.cli:app"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "ruff>=0.8",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/graphonauts"]
+
+[tool.ruff]
+line-length = 120
+output-format = "full"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "PERF", "ARG", "W", "UP", "B"]
+ignore = ["E1", "E4", "E5", "PERF203"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test doubles mirror real client/timer/monitor interfaces, so their methods
+# carry parameters they do not use.
+"tests/**" = ["ARG002"]
+
+[tool.ruff.format]
+docstring-code-format = true
+docstring-code-line-length = 120
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+namespace_packages = true
+explicit_package_bases = true
+warn_unused_ignores = true
+warn_unreachable = true
+
+# docker has partial type info but key attrs (from_env, errors.NotFound) are
+# missing; we use it with Any-typed client. psutil and asyncpg are fully
+# untyped third-party libs.
+[[tool.mypy.overrides]]
+module = [
+    "docker", "docker.*",
+    "psutil",
+    "asyncpg", "asyncpg.*",
+    "arangoasync", "arangoasync.*",
+    "arango", "arango.*",
+    "pydgraph", "pydgraph.*",
+    "nebula3", "nebula3.*",
+    "yaml",
+    "neomodel", "neomodel.*",
+    "mgclient", "mgclient.*",
+    "gqlalchemy", "gqlalchemy.*",
+    "pyorientdb", "pyorientdb.*",
+    "gremlin_python", "gremlin_python.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "--verbose"
+asyncio_mode = "auto"
+# Scope discovery to our own suite; ``references/`` holds vendored upstream test
+# suites (gitignored) that pytest would otherwise try to collect.
+testpaths = ["tests"]

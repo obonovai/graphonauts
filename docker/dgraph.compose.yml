@@ -1,0 +1,68 @@
+services:
+  # ---------------------------------------------------------------------------
+  # dgraph-zero
+  #
+  # Cluster coordinator: assigns UIDs, manages group sharding metadata, runs
+  # Raft for the meta-group. Required by ``dgraph bulk`` (UID assignment) and
+  # by alpha (group membership). Always-on; the user starts it directly with
+  # ``docker compose -f docker/dgraph.compose.yml up -d``.
+  #
+  # The framework's wait_for_healthy() targets this container as the
+  # "primary" -- aload() runs ``dgraph bulk`` inside it via ``docker exec``,
+  # writes the resulting ``p`` directory into the shared volume below, then
+  # brings alpha up under the ``runtime`` profile.
+  # ---------------------------------------------------------------------------
+  dgraph-zero:
+    image: dgraph/dgraph:v25.3.0
+    container_name: dgraph-zero-graphonaut
+    ports:
+      - "5080:5080"   # gRPC (alpha -> zero, bulk -> zero)
+      - "6080:6080"   # HTTP admin (state, removeNode, etc.)
+    volumes:
+      # Shared with alpha: bulk writes /dgraph/bulk-out/0/p inside zero, then
+      # alpha boots with -p /dgraph/bulk-out/0/p reading the same files.
+      - dgraph_data:/dgraph
+    command:
+      - "dgraph"
+      - "zero"
+      - "--my=dgraph-zero:5080"
+      - "--telemetry=reports=false;sentry=false;"
+
+  # ---------------------------------------------------------------------------
+  # dgraph-alpha
+  #
+  # Query/mutation server: reads the posting-list directory ``-p`` produced by
+  # bulk, exposes gRPC on 9080 (pydgraph) and HTTP/GraphQL on 8080.
+  #
+  # Profile-gated. ``docker compose up -d`` (no profile) starts ONLY zero so
+  # bulk has its required offline state (alpha must NOT be running while bulk
+  # writes the posting lists -- per references/dgraph/dgraph-docs/.../bulk-loader.md).
+  # The loader brings alpha up after bulk completes:
+  #
+  #     docker compose -f docker/dgraph.compose.yml --profile runtime up -d
+  #
+  # ``--security=whitelist=...`` opens the admin endpoint to the host so the
+  # framework can health-check via HTTP. Production-default would be tighter.
+  # ---------------------------------------------------------------------------
+  dgraph-alpha:
+    image: dgraph/dgraph:v25.3.0
+    container_name: dgraph-alpha-graphonaut
+    profiles: ["runtime"]
+    depends_on:
+      - dgraph-zero
+    ports:
+      - "8080:8080"   # HTTP (GraphQL, admin)
+      - "9080:9080"   # gRPC (pydgraph)
+    volumes:
+      - dgraph_data:/dgraph
+    command:
+      - "dgraph"
+      - "alpha"
+      - "--my=dgraph-alpha:7080"
+      - "--zero=dgraph-zero:5080"
+      - "--postings=/dgraph/bulk-out/0/p"
+      - "--security=whitelist=0.0.0.0/0"
+      - "--telemetry=reports=false;sentry=false;"
+
+volumes:
+  dgraph_data:

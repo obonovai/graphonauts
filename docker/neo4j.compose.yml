@@ -1,0 +1,36 @@
+services:
+  neo4j:
+    image: neo4j:5.26.6-community
+    container_name: neo4j-graphonaut
+    ports:
+      - "7474:7474"  # http (browser)
+      - "7687:7687"  # bolt (driver)
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+      - neo4j_plugins:/plugins
+      # Bind-mount the SF1 data so Cypher's LOAD CSV can read CSVs by file:///
+      # path. Mounted *outside* /var/lib/neo4j/ on purpose: the Neo4j entrypoint
+      # recursively chowns everything under /var/lib/neo4j/ at startup, which
+      # fails with "Read-only file system" when the import directory is bound
+      # read-only. server.directories.import below points LOAD CSV at the new
+      # location.
+      - ../data/raw:/var/lib/snb/raw:ro
+    environment:
+      NEO4J_AUTH: neo4j/password
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_server_memory_heap_initial__size: 2G
+      NEO4J_server_memory_heap_max__size: 4G
+      NEO4J_server_memory_pagecache_size: 2G
+      NEO4J_db_transaction_timeout: 1800s   # generous; LOAD CSV runs the whole batch
+      NEO4J_server_config_strict__validation_enabled: "false"
+      NEO4J_server_directories_import: /var/lib/snb/raw
+      # Allow file:/// URLs to address the import dir directly (default already
+      # restricts to that dir; this just disables the implicit file:/// prefix
+      # rewrite so we can pass the full sub-path).
+      NEO4J_dbms_security_allow__csv__import__from__file__urls: "true"
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
+  neo4j_plugins:

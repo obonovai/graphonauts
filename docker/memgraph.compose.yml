@@ -1,0 +1,33 @@
+services:
+  memgraph:
+    image: memgraph/memgraph:3.11.0
+    container_name: memgraph-graphonaut
+    command: [
+      "--log-level=INFO",
+      "--also-log-to-stderr=true",
+      # Disable automatic snapshots so repeated benchmark restarts don't
+      # accumulate snapshot files; the loader issues a single CREATE SNAPSHOT
+      # post-load so the loaded data persists across restarts.
+      "--storage-snapshot-on-exit=false",
+      "--storage-wal-enabled=false",
+      "--storage-snapshot-interval-sec=0",
+    ]
+    ports:
+      - "7688:7687"   # bolt protocol (host 7688 to coexist with Neo4j on 7687)
+    volumes:
+      - memgraph_data:/var/lib/memgraph
+      - memgraph_logs:/var/log/memgraph
+      - memgraph_config:/etc/memgraph
+      # Bind-mount the SF1 data so server-side LOAD CSV can read the files
+      # directly. Mounted outside /var/lib/memgraph so the entrypoint chown
+      # sweep doesn't trip on a read-only mount (same pattern as Neo4j).
+      - ../data/raw:/var/lib/snb/raw:ro
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+
+volumes:
+  memgraph_data:
+  memgraph_logs:
+  memgraph_config:

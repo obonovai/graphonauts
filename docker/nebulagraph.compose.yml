@@ -1,0 +1,333 @@
+services:
+  # ===========================================================================
+  # Meta service -- 3 metad replicas form a Raft group that owns the cluster
+  # state: which storaged hosts exist, the schema catalog, partition leadership,
+  # users. Every graphd / storaged consults the metad quorum on startup and
+  # then periodically thereafter. 3 replicas is the minimum that tolerates a
+  # single-node failure, and matches the upstream nebula-docker-compose layout
+  # that the rest of this project's compose files were derived from.
+  # ===========================================================================
+  metad0:
+    image: vesoft/nebula-metad:v3.8.0
+    container_name: nebulagraph-metad0-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --local_ip=metad0
+      - --ws_ip=metad0
+      - --port=9559
+      - --ws_http_port=19559
+      - --data_path=/data/meta
+      - --v=0
+      - --minloglevel=0
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://metad0:19559/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - nebulagraph_meta0_data:/data/meta
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  metad1:
+    image: vesoft/nebula-metad:v3.8.0
+    container_name: nebulagraph-metad1-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --local_ip=metad1
+      - --ws_ip=metad1
+      - --port=9559
+      - --ws_http_port=19559
+      - --data_path=/data/meta
+      - --v=0
+      - --minloglevel=0
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://metad1:19559/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - nebulagraph_meta1_data:/data/meta
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  metad2:
+    image: vesoft/nebula-metad:v3.8.0
+    container_name: nebulagraph-metad2-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --local_ip=metad2
+      - --ws_ip=metad2
+      - --port=9559
+      - --ws_http_port=19559
+      - --data_path=/data/meta
+      - --v=0
+      - --minloglevel=0
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://metad2:19559/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - nebulagraph_meta2_data:/data/meta
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  # ===========================================================================
+  # Storage service -- 3 storaged replicas hold the actual partitioned vertex
+  # and edge data (RocksDB underneath). Partitions are assigned to storaged
+  # nodes by metad after ``ADD HOSTS`` runs (handled by the console service
+  # below); without that step the storaged nodes register with metad but no
+  # partitions get placed on them, and graphd reads/writes fail with
+  # ``Storage Error: part not found``.
+  # ===========================================================================
+  storaged0:
+    image: vesoft/nebula-storaged:v3.8.0
+    container_name: nebulagraph-storaged0-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --local_ip=storaged0
+      - --ws_ip=storaged0
+      - --port=9779
+      - --ws_http_port=19779
+      - --data_path=/data/storage
+      - --v=0
+      - --minloglevel=0
+    depends_on: [metad0, metad1, metad2]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://storaged0:19779/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - nebulagraph_storage0_data:/data/storage
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  storaged1:
+    image: vesoft/nebula-storaged:v3.8.0
+    container_name: nebulagraph-storaged1-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --local_ip=storaged1
+      - --ws_ip=storaged1
+      - --port=9779
+      - --ws_http_port=19779
+      - --data_path=/data/storage
+      - --v=0
+      - --minloglevel=0
+    depends_on: [metad0, metad1, metad2]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://storaged1:19779/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - nebulagraph_storage1_data:/data/storage
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  storaged2:
+    image: vesoft/nebula-storaged:v3.8.0
+    container_name: nebulagraph-storaged2-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --local_ip=storaged2
+      - --ws_ip=storaged2
+      - --port=9779
+      - --ws_http_port=19779
+      - --data_path=/data/storage
+      - --v=0
+      - --minloglevel=0
+    depends_on: [metad0, metad1, metad2]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://storaged2:19779/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    volumes:
+      - nebulagraph_storage2_data:/data/storage
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  # ===========================================================================
+  # Graph service -- 3 graphd replicas are the stateless query entry point.
+  # Each one parses nGQL, plans, and dispatches reads/writes to storaged via
+  # RPC. graphd0 publishes 9669 on the host so nebula3-python on the host can
+  # reach the cluster directly; graphd1/graphd2 are reachable only inside the
+  # docker network and exist mostly to (a) match the upstream HA layout and
+  # (b) give the importer multiple addresses to load-balance writes across
+  # during bulk ingest.
+  # ===========================================================================
+  graphd0:
+    image: vesoft/nebula-graphd:v3.8.0
+    container_name: nebulagraph-graphd0-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --port=9669
+      - --local_ip=graphd0
+      - --ws_ip=graphd0
+      - --ws_http_port=19669
+      - --v=0
+      - --minloglevel=0
+    depends_on: [storaged0, storaged1, storaged2]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://graphd0:19669/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    ports:
+      - "9669:9669"   # nebula3-python from host
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  graphd1:
+    image: vesoft/nebula-graphd:v3.8.0
+    container_name: nebulagraph-graphd1-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --port=9669
+      - --local_ip=graphd1
+      - --ws_ip=graphd1
+      - --ws_http_port=19669
+      - --v=0
+      - --minloglevel=0
+    depends_on: [storaged0, storaged1, storaged2]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://graphd1:19669/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  graphd2:
+    image: vesoft/nebula-graphd:v3.8.0
+    container_name: nebulagraph-graphd2-graphonaut
+    environment:
+      USER: root
+      TZ: "${TZ:-UTC}"
+    command:
+      - --meta_server_addrs=metad0:9559,metad1:9559,metad2:9559
+      - --port=9669
+      - --local_ip=graphd2
+      - --ws_ip=graphd2
+      - --ws_http_port=19669
+      - --v=0
+      - --minloglevel=0
+    depends_on: [storaged0, storaged1, storaged2]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://graphd2:19669/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks: [nebulagraph-net]
+    restart: on-failure
+    cap_add: [SYS_PTRACE]
+
+  # ===========================================================================
+  # Console sidecar -- after graphd0 comes up, runs ``ADD HOSTS "storaged0":9779,
+  # "storaged1":9779, "storaged2":9779`` in a retry loop until it succeeds, then
+  # tails /dev/null. NebulaGraph 3.0+ requires this step before any read/write
+  # can happen: until the storaged hosts are registered through graphd, metad
+  # treats them as not yet assignable for partitions. The retry loop swallows
+  # the early "ListenerError" while graphd0 is still binding. Upstream-verbatim
+  # logic; only image pin and container name differ.
+  # ===========================================================================
+  console:
+    image: vesoft/nebula-console:v3.8.0
+    container_name: nebulagraph-console-graphonaut
+    entrypoint: ""
+    command:
+      - sh
+      - -c
+      - |
+        for i in `seq 1 60`; do
+          var=`nebula-console -addr graphd0 -port 9669 -u root -p nebula -e 'ADD HOSTS "storaged0":9779,"storaged1":9779,"storaged2":9779'`;
+          if [[ $$? == 0 ]]; then
+            break;
+          fi;
+          sleep 1;
+          echo "retry to add hosts.";
+        done && tail -f /dev/null;
+    depends_on: [graphd0]
+    networks: [nebulagraph-net]
+    restart: on-failure
+
+  # ===========================================================================
+  # nebula-importer -- profile-gated. The loader brings this up explicitly via
+  #   docker compose -f docker/nebulagraph.compose.yml --profile importer \
+  #                  run --rm nebula-importer
+  # after writing the generated YAML config into ``./nebulagraph-importer/``
+  # (relative to this compose file, i.e. ``<project>/docker/nebulagraph-importer/``).
+  # The importer connects to the graphd0..2 service names over nebulagraph-net,
+  # so the YAML's ``client.address`` uses docker-internal hostnames, not
+  # ``127.0.0.1`` -- on this network the host port mapping is irrelevant.
+  #
+  # The LDBC SF1 archives sit on the host under data/raw/sf1/<variant>/ and
+  # are bind-mounted read-only at /data/raw inside the importer; the generated
+  # YAML uses absolute container paths like
+  # ``/data/raw/sf1/social_network-sf1-CsvCompositeMergeForeign-StringDateFormatter/dynamic/person_0_0.csv``.
+  # ===========================================================================
+  nebula-importer:
+    image: vesoft/nebula-importer:v4
+    profiles: ["importer"]
+    container_name: nebulagraph-importer-graphonaut
+    depends_on: [graphd0, console]
+    volumes:
+      - ../data/raw:/data/raw:ro
+      - ./nebulagraph-importer:/import:ro
+    networks: [nebulagraph-net]
+    command: ["--config", "/import/config.yaml"]
+
+volumes:
+  nebulagraph_meta0_data:
+  nebulagraph_meta1_data:
+  nebulagraph_meta2_data:
+  nebulagraph_storage0_data:
+  nebulagraph_storage1_data:
+  nebulagraph_storage2_data:
+
+networks:
+  nebulagraph-net:

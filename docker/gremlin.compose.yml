@@ -1,0 +1,28 @@
+services:
+  gremlin:
+    image: tinkerpop/gremlin-server:3.8.1
+    container_name: gremlin-graphonaut
+    # Bypass the stock /docker-entrypoint.sh: it rewrites the "host:" line of
+    # the conf file in place (sed -i) to the container's eth0 IP, which fails
+    # on a read-only bind mount. Our conf sets host: 0.0.0.0 statically, and
+    # bin/gremlin-server.sh runs the server in the foreground when handed a
+    # readable yaml path as its sole argument.
+    entrypoint: ["/opt/gremlin-server/bin/gremlin-server.sh"]
+    command: ["/opt/gremlin-server/conf-graphonauts/gremlin-server.yaml"]
+    ports:
+      - "8182:8182"  # WebSocket (ws://localhost:8182/gremlin)
+    environment:
+      # bin/gremlin-server.sh applies its own -Xms512m -Xmx4096m default only
+      # when JAVA_OPTIONS is unset. TinkerGraph holds the whole SF1 graph
+      # on-heap (~3.2M vertices + ~17.3M edges), so the heap must cover the
+      # full dataset; run with neo4j-graphonaut and arangodb-graphonaut
+      # stopped so the Docker VM has room.
+      JAVA_OPTIONS: "-Xms2g -Xmx20g"
+    volumes:
+      - ./gremlin/conf:/opt/gremlin-server/conf-graphonauts:ro
+      # Same SF1 bind mount as the Neo4j compose; the loader's server-side
+      # Groovy scripts read the CSVs from this path inside the container.
+      - ../data/raw:/var/lib/snb/raw:ro
+# No named volumes on purpose: TinkerGraph is an in-memory graph, so the data
+# is volatile by design. After any container restart, re-run
+# `uv run graphonauts load gremlin` (a few minutes).

@@ -1,0 +1,38 @@
+# Reference upstream sources (large; tracked outside git)
+references/
+
+# LDBC SNB datasets & generated data -- see data/raw/sf1/README.md for how to obtain
+# the dataset. The payloads are large and never committed; only the placeholder
+# README under data/raw/sf1/ is tracked.
+data/dgraph-staging/
+data/orientdb-etl-configs/
+data/raw/sf1/social_network*
+data/raw/sf1/*.tar.zst
+
+# NebulaGraph importer config (generated at load time)
+docker/nebulagraph-importer/
+
+# Command output (all commands write under results/)
+results/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# uv
+.python-version
+
+# Editor/OS
+.DS_Store
+.idea/
+.vscode/
+
+.claude/
