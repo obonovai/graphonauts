@@ -1,8 +1,7 @@
 """Shared cold/warm measurement engine behind the four benchmark runners.
 
-The benchmark matrix is two independent axes -- ``--mode`` (server vs client)
-and ``api_style`` (async vs sync) -- but every combination runs the same
-skeleton:
+The benchmark matrix has one axis -- ``--mode`` (server vs client) -- and every
+mode runs the same skeleton:
 
 1. Cold-prep (restart, cache drop, reconnect).
 2. Cold window: open a fresh memory monitor, take one measurement, snapshot the
@@ -12,21 +11,21 @@ skeleton:
    sampling would dominate sub-millisecond query timing.
 4. Persist the assembled ``BenchmarkResult`` and plot the cold window.
 
-The two axes reduce to small strategy values rather than duplicated bodies:
+The mode axis reduces to small strategy values rather than duplicated bodies:
 
 - ``make_monitor`` -- a zero-arg factory returning a fresh memory monitor (the
   server-memory factory in server mode, ``ClientMemoryMonitor`` in client mode);
   a fresh instance per phase so warm's ``.start()`` cannot overwrite cold's
   snapshot.
-- ``measure_once`` -- runs one measurement and returns its ``elapsed_s`` (the
-  server timer in server mode, a ``TimeMonitor`` around the client call in
-  client mode). The async engine awaits it; the sync engine calls it.
+- ``measure_once`` -- an async callable that runs one measurement and returns
+  its ``elapsed_s`` (the server timer in server mode, a ``TimeMonitor`` around
+  the client call in client mode).
 - ``side`` -- ``"server"`` or ``"client"``, selecting which ``*_memory_*`` fields
   a monitor snapshot writes; the other side stays ``None``.
 - ``plot`` -- renders the cold window (``memory.png`` [+ ``memory_per_container``]
   in server mode, ``client_memory.png`` in client mode).
 
-The ``try / finally`` around each body guarantees ``aclose()`` / ``close()`` runs
+The ``try / finally`` around the body guarantees ``aclose()`` runs
 even if a timer call or the save step raises, so ``aiohttp``-backed drivers
 (``python-arango-async``, the OrientDB REST adapter) do not leak their
 ``ClientSession`` / ``TCPConnector``.
@@ -39,7 +38,7 @@ from typing import Any, Literal
 
 from graphonauts.base.queries import Query
 from graphonauts.base.results import BenchmarkResult, RunMetric
-from graphonauts.runner.cold import prepare_cold_async, prepare_cold_sync
+from graphonauts.runner.cold import prepare_cold_async
 from graphonauts.runner.stats import compute_summary
 from graphonauts.utils import MultiServerMemoryMonitor
 
@@ -89,7 +88,6 @@ def _assemble_result(
     *,
     db_name: str,
     client_name: str,
-    api_style: Literal["sync", "async"],
     query: Query,
     mode: Side,
     cold_metric: RunMetric,
@@ -102,7 +100,6 @@ def _assemble_result(
         client_name=client_name,
         query_id=query.canonical_id,
         mode=mode,
-        api_style=api_style,
         params=dict(query.params),
         cold=cold_metric,
         warm=warm_metrics,
@@ -129,7 +126,6 @@ async def run_async(
     *,
     db_name: str,
     client_name: str,
-    api_style: Literal["sync", "async"],
     client: Any,
     query: Query,
     container_manager: Any,
@@ -157,7 +153,6 @@ async def run_async(
         result = _assemble_result(
             db_name=db_name,
             client_name=client_name,
-            api_style=api_style,
             query=query,
             mode=side,
             cold_metric=cold_metric,
@@ -168,52 +163,3 @@ async def run_async(
         return result
     finally:
         await client.aclose()
-
-
-def run_sync(
-    *,
-    db_name: str,
-    client_name: str,
-    api_style: Literal["sync", "async"],
-    client: Any,
-    query: Query,
-    container_manager: Any,
-    make_monitor: Callable[[], Any],
-    measure_once: Callable[[], float],
-    side: Side,
-    plot: PlotFn,
-    runs: int,
-    output_dir: Path,
-) -> BenchmarkResult:
-    """Run one benchmark against a sync client and return the assembled result.
-
-    The sync sibling of :func:`run_async`; the top-level dispatch invokes it via
-    ``asyncio.to_thread`` so the body stays straight-line synchronous.
-    """
-    try:
-        prepare_cold_sync(client, container_manager)
-
-        cold_monitor = make_monitor()
-        with cold_monitor:
-            cold_elapsed = measure_once()
-        cold_metric = _cold_metric(cold_elapsed, cold_monitor, side)
-
-        warm_monitor = make_monitor()
-        with warm_monitor:
-            warm_metrics = [RunMetric(run_index=i, elapsed_s=measure_once()) for i in range(1, runs + 1)]
-        _apply_warm_memory(warm_metrics, warm_monitor, side)
-
-        result = _assemble_result(
-            db_name=db_name,
-            client_name=client_name,
-            api_style=api_style,
-            query=query,
-            mode=side,
-            cold_metric=cold_metric,
-            warm_metrics=warm_metrics,
-            output_dir=output_dir,
-        )
-        plot(cold_monitor, output_dir)
-        return result
-    finally:
-        client.close()

@@ -23,7 +23,7 @@ benefit fully from dropping the threaded bridge.
 """
 
 import json
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 import pydgraph
 
@@ -51,8 +51,6 @@ class DgraphClient:
     delegating to ``AsyncDgraphClient.close()``, which iterates over and
     closes each child stub it was given.
     """
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {"host": DEFAULT_HOST}

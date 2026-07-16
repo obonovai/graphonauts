@@ -11,10 +11,8 @@ iterations are summarised by ``runner.stats.compute_summary`` and
 persist alongside the cold datapoint as a single ``BenchmarkResult``.
 
 Public entry point: ``runner.dispatch.run_benchmark`` -- the typer
-benchmark command imports and calls it. Internally the dispatch picks one
-of the four ``{server,client}_mode_{async,sync}`` runners based on
-``--mode`` and the client's declared ``api_style``; all four are thin
-strategy wrappers over the shared cold/warm engine in ``runner._engine``.
-Sync runners execute via ``asyncio.to_thread`` so the typer command stays
-a single async entrypoint.
+benchmark command imports and calls it. Internally the dispatch picks the
+``server_mode_async`` or ``client_mode_async`` runner based on ``--mode``;
+both are thin strategy wrappers over the shared cold/warm engine in
+``runner._engine``.
 """

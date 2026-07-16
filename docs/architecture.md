@@ -23,7 +23,7 @@ src/graphonauts/
 │   ├── load.py  verify.py  benchmark.py  summarize.py  capture.py  compare.py
 ├── base/                  database-agnostic core types
 │   ├── config.py          DatabaseConfig dataclass
-│   ├── client.py          BaseClientAsync / BaseClientSync protocols
+│   ├── client.py          BaseClientAsync protocol
 │   ├── results.py         LoadResult / VerifyResult / BenchmarkResult / RunMetric
 │   ├── ldbc_snb.py        schema labels, temporal columns, SF1 expected counts
 │   ├── queries.py         Query / NativeQuery / QUERY_CATALOG / CATEGORIES
@@ -71,7 +71,7 @@ adapters/<db>/
 ├── server_timer.py   per-DB *ServerTimer (engine-level timing, shared across clients)
 ├── _shared/          per-DB schema.py (+ csv_specs, importer_config where needed)
 └── <slug>/           one subpackage per driver client
-    ├── client.py     the *Client class, with an api_style ClassVar
+    ├── client.py     the *Client class (async, matches BaseClientAsync)
     ├── queries.py    QUERIES: dict[canonical_id -> NativeQuery]
     └── models.py     present only for OGM tiers (StructuredNode / pydantic / etc.)
 ```
@@ -82,22 +82,22 @@ The rationale for placing `load.py`, `verify.py`, and `server_timer.py` at the *
 
 Confirmed by listing `adapters/*/` and reading each `__init__.py` `CLIENTS` registry:
 
-| DB | Client slugs (subpackages) | Default | OGM tier |
-|---|---|---|---|
-| `postgres` | `asyncpg` | `asyncpg` | -- |
-| `neo4j` | `neo4j_async`, `neo4j_sync`, `neomodel` | `neo4j_async` | `neomodel` (`models.py`) |
-| `memgraph` | `neo4j_async`, `pymgclient`, `gqlalchemy` | `neo4j_async` | `gqlalchemy` (`models.py`) |
-| `arangodb` | `python_arango_async`, `python_arango`, `python_arango_async_pydantic` | `python_arango_async` | `python_arango_async_pydantic` (`models.py`) |
-| `dgraph` | `pydgraph_async`, `pydgraph_sync` | `pydgraph_async` | -- |
-| `orientdb` | `aioorient`, `aiohttp_rest`, `aioorient_ogm`, `pyorientdb` | `aioorient` | `aioorient_ogm` (`models.py`) |
-| `nebulagraph` | `nebula3_wrapped_async`, `nebula3_sync` | `nebula3_wrapped_async` | -- |
-| `gremlin` | `gremlin_python_wrapped_async` | `gremlin_python_wrapped_async` | -- |
+| DB | Client slugs (subpackages) | Default |
+|---|---|---|
+| `postgres` | `asyncpg` | `asyncpg` |
+| `neo4j` | `neo4j_async` | `neo4j_async` |
+| `memgraph` | `neo4j_async` | `neo4j_async` |
+| `arangodb` | `python_arango_async` | `python_arango_async` |
+| `dgraph` | `pydgraph_async` | `pydgraph_async` |
+| `orientdb` | `aioorient`, `aiohttp_rest` | `aioorient` |
+| `nebulagraph` | `nebula3_wrapped_async` | `nebula3_wrapped_async` |
+| `gremlin` | `gremlin_python_wrapped_async` | `gremlin_python_wrapped_async` |
 
-Nineteen client subpackages over eight databases (NebulaGraph has two: `nebula3_wrapped_async` and `nebula3_sync`).
+Nine client subpackages over eight databases (OrientDB has two: `aioorient` and `aiohttp_rest`).
 
 `gremlin` is **load-only**: its package has no `verify.py` and no `server_timer.py`, and its single client subpackage contains only `client.py` (no `queries.py`, no OGM). `verify` explicitly refuses it -- the in-memory TinkerGraph OOM-kills the container under the count sweep, so the per-step counts printed by `load gremlin` are the substitute gate (`commands/verify.py:28-34,113-118`).
 
-Slugs are public identifiers: they appear on the CLI (`--client neomodel`), in persisted `BenchmarkResult` JSON, and in the result path. Renaming one is a breaking change to persisted benchmarks.
+Slugs are public identifiers: they appear on the CLI (`--client aiohttp_rest`), in persisted `BenchmarkResult` JSON, and in the result path. Renaming one is a breaking change to persisted benchmarks.
 
 ### The adapter package's public surface
 
@@ -108,15 +108,15 @@ Each `adapters/<db>/__init__.py` exposes:
 - `DEFAULT_CLIENT: str` -- the slug used when `--client` is omitted.
 - `CSV_VARIANT: str` -- which LDBC SNB archive variant this DB loads (foreign-key/multi-value layout; see [dataset](dataset.md)).
 
-### Sync stays sync, async stays async
+### The async client protocol
 
-`base/client.py` defines two `@runtime_checkable` protocols rather than a unifying wrapper: `BaseClientAsync` (`connect`, `areconnect`, `aexecute`, `afetch`, `aclose`) and `BaseClientSync` (`connect`, `reconnect`, `execute`, `fetch`, `close`) (`base/client.py:26-78`). `connect()` is intentionally synchronous on both because driver construction performs no network I/O -- connection setup is deferred to the first awaited/called operation (`base/client.py:29-37`).
+`base/client.py` defines a single `@runtime_checkable` protocol, `BaseClientAsync` (`connect`, `areconnect`, `aexecute`, `afetch`, `aclose`) (`base/client.py::BaseClientAsync`). `connect()` is intentionally synchronous because driver construction performs no network I/O -- connection setup is deferred to the first awaited operation.
 
-Each `*Client` class declares an `api_style` ClassVar (`"sync"` or `"async"`); the runner dispatches on `type(client).api_style` (`runner/dispatch.py:52,75-130`). NebulaGraph's `nebula3_wrapped_async` declares `api_style = "async"` even though its underlying library is sync -- the `to_thread` wrapping is internal to the client, so its public surface is async.
+Every client in the suite is async. Two of them -- NebulaGraph's `nebula3_wrapped_async` and Gremlin's `gremlin_python_wrapped_async` -- wrap a sync-only driver on the asyncio loop with an internal `asyncio.to_thread` bridge, so their public surface is async like every other client and the runner drives them uniformly.
 
-### Native query shapes: string vs OGM callable
+### Native query shapes: string vs callable
 
-A `NativeQuery.query` holds one of two shapes (`base/queries.py:84-116`): a native query string in the adapter's syntax (SQL, Cypher, AQL, DQL, OrientDB SQL, nGQL) that binds `Query.params` by name, or a `QueryCallable` taking `(client, **params)` used by OGM tiers whose API is Python expressions rather than strings. The single dispatch on `isinstance(native_query.query, str)` lives in `runner/execute.py` and is shared by both the benchmark runners (which discard the rows) and `capture` (which keeps them) (`runner/execute.py:1-48`).
+A `NativeQuery.query` holds one of two shapes (`base/queries.py::NativeQuery`): a native query string in the adapter's syntax (SQL, Cypher, AQL, DQL, OrientDB SQL, nGQL) that binds `Query.params` by name, or a `QueryCallable` taking `(client, **params)` -- Dgraph and NebulaGraph bind every query as a callable and OrientDB binds several, because their wire protocols need client-side logic a static string cannot express. The single dispatch on `isinstance(native_query.query, str)` lives in `runner/execute.py` and is shared by both the benchmark runners (which discard the rows) and `capture` (which keeps them) (`runner/execute.py::afetch_rows`).
 
 ## The discovery contract
 
@@ -138,7 +138,7 @@ The naming-convention scan (a class whose name ends in a known suffix and is not
 
 ## The benchmark runner and the measurement matrix
 
-`runner.dispatch.run_benchmark` is the single entry point the `benchmark` command calls (`runner/dispatch.py:35`). It runs the discovery wiring (config, client, canonical query, native query, server timer, container manager, server-memory monitor factory), then narrows to one of four inner runners on two independent axes.
+`runner.dispatch.run_benchmark` is the single entry point the `benchmark` command calls (`runner/dispatch.py::run_benchmark`). It runs the discovery wiring (config, client, canonical query, native query, server timer, container manager, server-memory monitor factory), then narrows to one of two inner runners on the `--mode` axis.
 
 **Axis 1 -- mode** (`--mode`, default `server`, validated in `commands/benchmark.py:33,41`):
 
@@ -147,18 +147,11 @@ The naming-convention scan (a class whose name ends in a known suffix and is not
 
 Each mode measures exactly what its name promises; the mode is recorded on `BenchmarkResult.mode` so a reader knows which side is meaningful without inspecting which fields are null (`base/results.py:122-131`).
 
-**Axis 2 -- api_style** (`type(client).api_style`): async clients go straight through the async runner; sync clients run through the sync sibling via `asyncio.to_thread`, so the Typer command stays a single async entrypoint while the sync runner bodies remain straight-line synchronous with no inner event loop (`runner/dispatch.py:75-130`).
+There is one runner per mode -- `runner/server_mode_async.py` and `runner/client_mode_async.py`. Every client is async, so there is a single execution path: the runners await the client's `afetch` / the server timer's `measure` directly, with no thread bridge.
 
-The four runner modules:
+**Cold vs warm** is not a dispatch axis but a phase structure shared by both runners. The two mode files are thin wrappers (each ~50-60 lines) that configure a small `measure_once` closure and hand it to the shared engine `runner/_engine.py::run_async`; the engine runs the identical skeleton. Each run does, in order:
 
-| | server mode | client mode |
-|---|---|---|
-| **async** | `runner/server_mode_async.py` | `runner/client_mode_async.py` |
-| **sync** | `runner/server_mode_sync.py` | `runner/client_mode_sync.py` |
-
-**Axis 3 -- cold vs warm** is not a dispatch axis but a phase structure shared by every runner. The four mode files are thin wrappers (each ~50-60 lines) that configure a small `measure_once` closure and hand it to the shared engine `runner/_engine.py` (`runner/_engine.py::run_async` for async clients, `runner/_engine.py::run_sync` for sync); the engine runs the identical skeleton. Each run does, in order:
-
-1. **Cold prep** -- `runner.cold.prepare_cold_*` restarts the container via `ContainerManager.restart_and_wait` (which drops the engine's caches, waits for the readiness indicators, and drops the host OS page cache via a privileged Alpine sidecar) and then reconnects the client (`runner/cold.py:1-52`).
+1. **Cold prep** -- `runner.cold.prepare_cold_async` restarts the container via `ContainerManager.restart_and_wait` (which drops the engine's caches, waits for the readiness indicators, and drops the host OS page cache via a privileged Alpine sidecar) and then reconnects the client (`runner/cold.py::prepare_cold_async`).
 2. **Cold window** -- a fresh memory monitor wraps a single measurement -> `RunMetric(run_index=0, ...)` (`runner/_engine.py::_cold_metric`).
 3. **Warm window** -- a second monitor wraps `runs` back-to-back measurements -> `RunMetric(run_index=1..runs)`.
 4. **Persist + plot** -- the shared engine assembles and saves `benchmark.json` (`runner/_engine.py::_assemble_result`), then renders the cold window's memory timeline as `memory.png` (server mode) or `client_memory.png` (client mode); multi-container DBs also get `memory_per_container.png` (`runner/_engine.py::plot_server`, `runner/_engine.py::plot_client`).
@@ -167,11 +160,11 @@ Cold and warm each get a *fresh* monitor (the engine calls the `make_monitor` fa
 
 `runner.stats.compute_summary` reduces the warm `elapsed_s` list to six fields -- `mean`, `median`, `p95`, `stdev`, `min`, `max` -- using only the standard-library `statistics` module (no NumPy). p95 is `statistics.quantiles(..., n=20)[18]`; single-sample input reports that sample as mean/median/p95/min/max with stdev `0.0`; empty input returns all zeros (`runner/stats.py:30-49`). `--runs` defaults to 50 (`commands/benchmark.py:148`).
 
-The shared engine wraps its measurement body in `try/finally` guaranteeing `aclose()`/`close()`, so aiohttp-backed drivers (`python-arango-async`, the OrientDB REST adapter) do not leak their `ClientSession`/`TCPConnector` if a timer or the save step raises (`runner/_engine.py::run_async`, `runner/_engine.py::run_sync`).
+The shared engine wraps its measurement body in `try/finally` guaranteeing `aclose()`, so aiohttp-backed drivers (`python-arango-async`, the OrientDB REST adapter) do not leak their `ClientSession`/`TCPConnector` if a timer or the save step raises (`runner/_engine.py::run_async`).
 
 ## Utility monitors and container lifecycle (`utils/`)
 
-`utils/__init__.py` forces the Matplotlib `Agg` backend before any monitor imports `pyplot`, because the sync runner drives `plot()` from a worker thread and the default macOS backend refuses off-main-thread Figure construction (`utils/__init__.py:1-17`). One line each:
+`utils/__init__.py` forces the Matplotlib `Agg` backend before any monitor imports `pyplot`: the benchmark runner only saves PNGs to disk (never opens a window), so a headless raster backend is the right fit and it avoids the default macOS backend's refusal to construct a Figure off the main thread (`utils/__init__.py:1-13`). One line each:
 
 - `TimeMonitor` (`utils/time_monitor.py`) -- wall-clock timer on `time.perf_counter()` (monotonic, sub-microsecond, includes I/O wait); brackets each client-mode call. See [client-time](measurement/client-time.md).
 - `ServerMemoryMonitor` (`utils/server_memory_monitor.py`) -- samples a single container's cache-adjusted memory from the Docker stats stream in a daemon thread; tracks baseline/peak/usage. See [server-memory](measurement/server-memory.md).
@@ -188,7 +181,7 @@ Three dataclasses define the on-disk shape every measurement-producing command w
 
 - `LoadResult` -> `load.json`: total time and server memory baseline/peak/usage, plus an optional per-entity breakdown.
 - `VerifyResult` (of `VerifyEntry`) -> `verify.json`: per-entity expected/actual/ok plus an aggregate `all_ok`.
-- `BenchmarkResult` -> `benchmark.json`: one `(database, client_name, query_id, mode, api_style, params)` tuple with a nested `cold: RunMetric` and `warm: list[RunMetric]`, plus the `summary` dict. `params` is a frozen snapshot of the canonical query's params so the persisted run stays interpretable even if the catalog is recalibrated later (`base/results.py:203-213`).
+- `BenchmarkResult` -> `benchmark.json`: one `(database, client_name, query_id, mode, params)` tuple with a nested `cold: RunMetric` and `warm: list[RunMetric]`, plus the `summary` dict. `params` is a frozen snapshot of the canonical query's params so the persisted run stays interpretable even if the catalog is recalibrated later (`base/results.py::BenchmarkResult`).
 
 `RunMetric` stores, per side (server and client), a `*_baseline_mb`, `*_peak_mb`, and `*_usage_mb` (peak − baseline). Only one side is populated per mode; the other stays `None` (`base/results.py:93-163`).
 

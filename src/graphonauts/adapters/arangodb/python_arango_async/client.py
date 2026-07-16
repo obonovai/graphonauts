@@ -2,9 +2,8 @@
 
 Built on ``python-arango-async`` -- the official async port of
 ``python-arango`` that uses ``aiohttp`` under the hood, satisfying the
-``BaseClientAsync`` protocol: a native async driver stays native async,
-with no ``asyncio.to_thread`` wrappers (see docs/architecture.md,
-"Sync stays sync, async stays async").
+``BaseClientAsync`` protocol with a native async driver and no
+``asyncio.to_thread`` wrappers.
 
 Connection initialisation is two-phase to honour the protocol's synchronous
 ``connect()``:
@@ -21,7 +20,7 @@ methods so the loader code stays compact: create/drop a collection
 ``adrop_graph``).
 """
 
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 from aiohttp import ClientTimeout
 from arangoasync import ArangoClient as _ArangoClient
@@ -33,8 +32,6 @@ from arangoasync.typings import CollectionType
 
 class ArangoDBClient:
     """Async ArangoDB client backed by ``python-arango-async``."""
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {

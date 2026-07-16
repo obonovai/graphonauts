@@ -29,10 +29,8 @@ Implementation: the string-query branch tries the summary path first
 Memgraph release starts populating the fields), and falls back to a
 ``perf_counter`` measurement around the call when either field is
 ``None``. On localhost Docker the fallback adds a few milliseconds of
-driver-iteration overhead above true engine time -- the same accuracy
-trade-off the sync ``pymgclient`` / ``gqlalchemy`` siblings carry
-unconditionally because mgclient never surfaces summary timing. The
-trade-off is a known weak-observability limitation.
+driver-iteration overhead above true engine time. The trade-off is a
+known weak-observability limitation.
 
 The timer requires ``MemgraphClient.afetch_with_summary``, the
 counterpart to the existing ``afetch`` that preserves the
@@ -84,43 +82,5 @@ class MemgraphServerTimer:
         async_callable = cast(Callable[..., Coroutine[Any, Any, list[dict[str, Any]]]], native_query.query)
         start = time.perf_counter()
         records = await async_callable(client, **params)
-        elapsed_s = time.perf_counter() - start
-        return elapsed_s, records
-
-    def measure_sync(
-        self,
-        client: Any,
-        native_query: NativeQuery,
-        params: dict[str, Any],
-    ) -> tuple[float, list[dict[str, Any]]]:
-        """Sync sibling -- ``perf_counter`` wire-trip proxy.
-
-        Two sync Memgraph clients use this path: ``pymgclient`` (raw
-        Bolt over the official C library, DB-API 2.0 compliant) and
-        ``gqlalchemy`` (OGM atop pymgclient). Neither library exposes
-        the engine's server-side execution time; pymgclient is the C
-        library mgclient with no ``summary`` attribute on its cursor,
-        and gqlalchemy inherits the same limitation.
-
-        Same trade-off the OrientDB sync timer uses: ``perf_counter``
-        around the wire call. On localhost Docker this proxy is
-        within a couple of milliseconds of true server time for
-        sub-millisecond queries. The async path above retains the
-        Bolt ``ResultSummary``-based engine time because the
-        ``neo4j_async`` adapter uses the official neo4j Python driver
-        which does surface that field. Memgraph sync clients have a
-        weaker observability surface than the async Bolt path, as with
-        the OrientDB rationale.
-        """
-        import time
-        from collections.abc import Callable
-        from typing import cast
-
-        start = time.perf_counter()
-        if isinstance(native_query.query, str):
-            records: list[dict[str, Any]] = client.fetch(native_query.query, params)
-        else:
-            sync_callable = cast(Callable[..., list[dict[str, Any]]], native_query.query)
-            records = sync_callable(client, **params)
         elapsed_s = time.perf_counter() - start
         return elapsed_s, records

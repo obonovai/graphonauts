@@ -18,12 +18,11 @@ of milliseconds of true server time for most queries. The limitation
 itself -- OrientDB's observability surface is quieter than its peers --
 is part of the qualitative comparison.
 
-The proxy is identical across all four OrientDB clients (``aioorient``
-binary, ``pyorientdb`` sync, ``aiohttp_rest`` REST, and the
-``aioorient_ogm`` OGM tier), because they all conform to the framework's
-client protocol and the timer treats them generically. When a future
-OrientDB release exposes a structured execution-time field, this file is
-the single place to switch over.
+The proxy is identical across both OrientDB clients (``aioorient`` binary
+and ``aiohttp_rest`` REST), because they conform to the framework's client
+protocol and the timer treats them generically. When a future OrientDB
+release exposes a structured execution-time field, this file is the single
+place to switch over.
 """
 
 import time
@@ -49,27 +48,5 @@ class OrientDBServerTimer:
             from typing import cast
 
             records = await cast(Awaitable[list[dict[str, Any]]], native_query.query(client, **params))
-        elapsed_s = time.perf_counter() - start
-        return elapsed_s, records
-
-    def measure_sync(
-        self,
-        client: Any,
-        native_query: NativeQuery,
-        params: dict[str, Any],
-    ) -> tuple[float, list[dict[str, Any]]]:
-        """Sync sibling for the sync ``pyorientdb`` client.
-
-        Same wire-trip proxy story as the async path -- OrientDB
-        exposes no per-query server time, and the proxy is the
-        cleanest honest measurement available.
-        """
-        from typing import cast
-
-        start = time.perf_counter()
-        if isinstance(native_query.query, str):
-            records = cast(list[dict[str, Any]], client.fetch(native_query.query, params))
-        else:
-            records = cast(list[dict[str, Any]], native_query.query(client, **params))
         elapsed_s = time.perf_counter() - start
         return elapsed_s, records

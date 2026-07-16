@@ -33,7 +33,7 @@ This client serves two roles:
   the harness compares against ``EXPECTED_COUNTS_SF1``.
 """
 
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 from aioorient import AuthError, InvalidCredentials
 from aioorient import Client as _AIOOrientClient
@@ -50,8 +50,6 @@ class OrientDBClient:
     :meth:`ascript` (multi-statement transactional script execution used by
     the loader's upfront DDL block).
     """
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {

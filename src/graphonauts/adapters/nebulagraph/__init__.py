@@ -36,14 +36,12 @@ the importer's ``concatItems: ["<entity>_", <column>]`` builds VIDs like
 with ``vid_type=FIXED_STRING(32)`` so the longest prefixed VID
 (``comment_<seven_digit_id>`` ~ 15 bytes) fits comfortably.
 
-This adapter ships two NebulaGraph clients: the official ``nebula3-python``
-(sync only -- no native async API ships and no maintained third-party port
-exists) and the wrapped-async variant that this project includes as the
-single documented exception to "sync stays sync, async stays async". The
-load adapter uses ``nebula3-python`` directly wrapped with
-``asyncio.to_thread`` inside ``client.py`` because the load command is
-async; the explicit wrapped-async benchmark client is the
-``nebula3_wrapped_async`` entry in ``CLIENTS``.
+The official ``nebula3-python`` package ships a synchronous Thrift surface
+only -- no native async API and no maintained third-party async port -- so
+this adapter's single ``nebula3_wrapped_async`` client bridges that sync
+client onto the asyncio loop via ``asyncio.to_thread`` inside every call. The
+load adapter wraps the same library the same way inside ``client.py`` because
+the load command is async.
 """
 
 from pathlib import Path
@@ -173,7 +171,6 @@ GRAPHD_CONTAINER_ADDRESSES: list[str] = [
 ]
 
 CLIENTS: dict[str, str] = {
-    "nebula3_sync": "graphonauts.adapters.nebulagraph.nebula3_sync.client",
     "nebula3_wrapped_async": "graphonauts.adapters.nebulagraph.nebula3_wrapped_async.client",
 }
 """Registry of client adapters available for this database.
@@ -188,28 +185,15 @@ slug.
 NebulaGraph has only one Python client library in scope:
 ``nebula3-python``. The official package ships a synchronous Thrift
 surface only -- no native async API and no maintained third-party
-async port -- so this project exposes both surfaces against the same
-library to make the wrapping cost an observable benchmark quantity:
-
-* ``nebula3_sync`` -- the native sync surface, calling the Thrift
-  client directly with no event-loop bridge. Declares
-  ``api_style="sync"`` and goes through the runner's sync path.
-* ``nebula3_wrapped_async`` -- the same Thrift client bridged onto
-  the asyncio loop via ``asyncio.to_thread`` inside every call.
-  Declares ``api_style="async"`` and goes through the runner's
-  async path. This is the documented exception to "sync stays
-  sync, async stays async"; the wrapping is explicit in the slug
-  so benchmark numbers are read in context.
-
-The delta between the two adapters' numbers is the wrapping tax --
-``to_thread`` dispatch overhead plus any cooperative-scheduling
-effects on the calling loop."""
+async port -- so the single ``nebula3_wrapped_async`` client bridges
+that Thrift client onto the asyncio loop via ``asyncio.to_thread``
+inside every call, presenting an async surface so it runs on the
+harness alongside every other client in the suite."""
 
 DEFAULT_CLIENT: str = "nebula3_wrapped_async"
 """Slug used by the benchmark command when ``--client`` is omitted.
 
-The wrapped-async slug stays the default because the loader and
+The wrapped-async slug is the only client and the default: the loader and
 verify command both run on the async harness and need the wrapped
-``afetch`` surface (plus its ``SHOW STATS`` cache). Benchmark callers
-can target the native-sync sibling explicitly via ``--client nebula3_sync``.
+``afetch`` surface (plus its ``SHOW STATS`` cache).
 """

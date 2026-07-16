@@ -30,7 +30,7 @@ from graphonauts.base.compare import to_jsonable
 from graphonauts.base.queries import get_all_canonical_ids, get_query
 from graphonauts.commands import DB_MODULES, RESULTS_PATH
 from graphonauts.commands._common import get_client, get_config, get_queries, load_adapter, timestamp
-from graphonauts.runner.execute import afetch_rows, fetch_rows_sync
+from graphonauts.runner.execute import afetch_rows
 from graphonauts.utils import printer
 
 
@@ -117,33 +117,12 @@ async def _capture_async(
     return outcomes
 
 
-def _capture_sync(db_name: str, client: Any, client_slug: str, query_ids: list[str]) -> list[CaptureOutcome]:
-    native = get_queries(db_name, client_slug)
-    client.connect()
-    outcomes: list[CaptureOutcome] = []
-    try:
-        for qid in query_ids:
-            q = get_query(qid)
-            try:
-                rows = fetch_rows_sync(client, native[qid], q.params)
-            except Exception as exc:
-                outcomes.append(CaptureOutcome(qid, None, None, f"{type(exc).__name__}: {exc}"))
-                continue
-            path = _save_capture(
-                db_name=db_name, client_slug=client_slug, query_id=qid, params=dict(q.params), rows=rows
-            )
-            outcomes.append(CaptureOutcome(qid, len(rows), path))
-    finally:
-        client.close()
-    return outcomes
-
-
 def capture(
     db: str = typer.Argument(..., help=f"Database to capture. One of: {', '.join(DB_MODULES)}"),
     client: str | None = typer.Option(None, "--client", help="Client slug; defaults to the adapter's DEFAULT_CLIENT."),
     query: str | None = typer.Option(None, "--query", help="Single canonical id (e.g. Q-S1); omit to capture all."),
     timeout: float = typer.Option(
-        120.0, "--timeout", help="Per-query timeout (s); a query exceeding it is recorded as a limitation. Async only."
+        120.0, "--timeout", help="Per-query timeout (s); a query exceeding it is recorded as a limitation."
     ),
 ) -> None:
     """Run each query once and persist its result rows under ``results/``."""
@@ -151,17 +130,13 @@ def capture(
     adapter = load_adapter(db)
     client_slug: str = client or adapter.DEFAULT_CLIENT
     client_obj = get_client(db, client_slug)
-    api_style = type(client_obj).api_style
     query_ids = _resolve_query_ids(db, client_slug, query)
 
     printer.header(f"Capturing {len(query_ids)} query result(s) from {config.name} ({client_slug})")
     printer.blank()
 
     try:
-        if api_style == "async":
-            outcomes = asyncio.run(_capture_async(db, client_obj, client_slug, query_ids, timeout))
-        else:
-            outcomes = _capture_sync(db, client_obj, client_slug, query_ids)
+        outcomes = asyncio.run(_capture_async(db, client_obj, client_slug, query_ids, timeout))
     except OSError as exc:
         if getattr(exc, "errno", None) == errno.ENOSPC:
             printer.error(

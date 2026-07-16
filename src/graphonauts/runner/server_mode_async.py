@@ -10,7 +10,7 @@ is the dual path that exercises that surface.
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from graphonauts.base.queries import NativeQuery, Query
 from graphonauts.base.results import BenchmarkResult
@@ -22,7 +22,6 @@ async def run_server_mode_async(
     *,
     db_name: str,
     client_name: str,
-    api_style: Literal["sync", "async"],
     client: Any,
     query: Query,
     native_query: NativeQuery,
@@ -41,7 +40,6 @@ async def run_server_mode_async(
     return await run_async(
         db_name=db_name,
         client_name=client_name,
-        api_style=api_style,
         client=client,
         query=query,
         container_manager=container_manager,

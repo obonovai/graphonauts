@@ -2,9 +2,8 @@
 
 Container: ``neo4j:5.26.6-community`` (with APOC plugin) brought up via
 ``docker/neo4j.compose.yml``.
-Driver: official ``neo4j`` Python driver. Ships three clients: a raw async
-client (``neo4j_async``), a raw sync client (``neo4j_sync``), and the
-``neomodel`` OGM.
+Driver: official ``neo4j`` Python driver, consumed through its native async
+surface by the single ``neo4j_async`` client.
 
 Loading uses Cypher ``LOAD CSV`` against bind-mounted SF1 CSVs (see
 ``docs/loading/neo4j.md`` for the trade-off vs ``neo4j-admin database
@@ -56,8 +55,6 @@ stores them as ``INTEGER`` too. The Composite variant keeps ``email`` /
 
 CLIENTS: dict[str, str] = {
     "neo4j_async": "graphonauts.adapters.neo4j.neo4j_async.client",
-    "neo4j_sync": "graphonauts.adapters.neo4j.neo4j_sync.client",
-    "neomodel": "graphonauts.adapters.neo4j.neomodel.client",
 }
 """Registry of client adapters available for this database.
 

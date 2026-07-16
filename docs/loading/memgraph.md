@@ -110,9 +110,8 @@ to read and needs no `WITH row` inside a subquery body (`load.py:20-23`).
 
 The client is `MemgraphClient` (`neo4j_async/client.py:18-80`), the official
 `neo4j` async driver (Bolt). It is registered as the `neo4j_async` client and is
-the default (`adapters/memgraph/__init__.py:54-69`). A dedicated `pymgclient` and `gqlalchemy`
-client are registered in the client map but their modules are separate; the load
-path uses `neo4j_async` (`adapters/memgraph/__init__.py:54-58`).
+the only registered client and the default (`adapters/memgraph/__init__.py::CLIENTS`). The load
+path uses `neo4j_async`.
 
 ### Step order
 

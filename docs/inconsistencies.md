@@ -110,8 +110,8 @@ Three engines with a native type still need a load- or config-time nudge:
   (`orientdb/_shared/schema.py:200`--`213`). The loader pins
   `ALTER DATABASE DATETIMEFORMAT "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"` once at
   provisioning (`orientdb/_shared/schema.py:200`, `orientdb/load.py:374`--`382`).
-  The binary drivers (`aioorient`, `pyorientdb`) decode the native wire value
-  and ignore the setting (`orientdb/_shared/schema.py:206`--`208`).
+  The binary driver (`aioorient`) decodes the native wire value
+  and ignores the setting (`orientdb/_shared/schema.py:206`--`208`).
 - **Dgraph.** The `+0000` offset is normalised to `+00:00` on the way in
   because Dgraph's `xs:dateTime` literal rejects the colon-less form
   (`dgraph/load.py:144`--`147`, `temporal.py:25`--`33`).
@@ -227,7 +227,7 @@ Two engines diverge in ways that matter for both loading and querying:
   (`person_<id>`, `comment_<id>`, …) via the importer's `concatItems`
   (`nebulagraph/_shared/schema.py:27`--`33`, `:72`--`81`). The id therefore lives
   *only* in the VID; queries recover it with `id($$)` and strip the prefix
-  (`nebulagraph/nebula3_sync/queries.py:15`, `_vid_to_int`).
+  (`nebulagraph/nebula3_wrapped_async/queries.py::_vid_to_int`).
 - **Gremlin stores the id as a `Long` property and deliberately does not index
   it.** `graph.createIndex('id', Vertex.class)` is intentionally *not* used:
   TinkerGraph's index is a type-strict HashMap keyed on `Long`, but
@@ -330,7 +330,7 @@ query is expressed, not *whether* it runs:
 - **NebulaGraph splits fan-out-heavy pipelines.** graphd's pipe buffer overflows
   on a single mega-pipeline at SF1, so `Q-G2` / `Q-G6` / `Q-A5` / `Q-A6` /
   `Q-A7` / `Q-T3` are split into small nGQL stages joined and aggregated
-  client-side (`nebulagraph/nebula3_sync/queries.py:561`--`562`). The results are
+  client-side (`nebulagraph/nebula3_wrapped_async/queries.py:32`--`35`). The results are
   identical; only the execution shape differs.
 
 **Transport limit (not a semantic gap).** Dgraph's gRPC client raises the

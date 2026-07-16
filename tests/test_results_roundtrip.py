@@ -48,7 +48,6 @@ def test_benchmark_result_roundtrip(tmp_path: Path) -> None:
         client_name="neo4j_async",
         query_id="Q-S1",
         mode="server",
-        api_style="async",
         params={"person_id": 933},
         cold=RunMetric(
             run_index=0,

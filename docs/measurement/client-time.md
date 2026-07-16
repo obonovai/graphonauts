@@ -37,11 +37,11 @@ Note that including I/O wait is a deliberate goal: this is end-to-end latency, n
 
 ## What the interval includes
 
-The client-mode runners are thin wrappers over the shared engine; each defines a small `measure_once` closure that brackets the timer as tightly as possible around one query dispatch. In the async wrapper (`src/graphonauts/runner/client_mode_async.py`) the bracket is `tm.start()` / `await afetch_rows(...)` / `tm.stop()` (`client_mode_async.py::run_client_mode_async`), and the engine calls that closure once for the cold window and once per warm iteration. The sync wrapper (`src/graphonauts/runner/client_mode_sync.py`) mirrors this exactly with `fetch_rows_sync` (`client_mode_sync.py::run_client_mode_sync`).
+The client-mode runner is a thin wrapper over the shared engine; it defines a small `measure_once` closure that brackets the timer as tightly as possible around one query dispatch. In the wrapper (`src/graphonauts/runner/client_mode_async.py`) the bracket is `tm.start()` / `await afetch_rows(...)` / `tm.stop()` (`client_mode_async.py::run_client_mode_async`), and the engine calls that closure once for the cold window and once per warm iteration.
 
 Because the timer wraps the whole dispatch, the measured interval covers everything the driver call does. Per the async wrapper's module docstring, this is "what a real Python application experiences" (`client_mode_async.py:1-15`) and comprises **driver overhead, wire transit, and result hydration** (`client_mode_async.py:1-15`).
 
-The shared dispatch (`afetch_rows` in async, `fetch_rows_sync` in sync, in `src/graphonauts/runner/execute.py`) runs the native query and **discards the rows** -- only timing is needed (`execute.py::afetch_rows`, `execute.py::fetch_rows_sync`). It routes by query form: a string query goes through `client.afetch` / `client.fetch`, and a callable (OGM) query is invoked with the client and canonical params. For OGM callables, object hydration therefore falls inside the timed interval (`client_mode_async.py:1-15`).
+The shared dispatch (`afetch_rows`, in `src/graphonauts/runner/execute.py`) runs the native query and **discards the rows** -- only timing is needed (`execute.py::afetch_rows`). It routes by query form: a string query goes through `client.afetch`, and a callable query is invoked with the client and canonical params. For callable-form queries, any client-side row assembly therefore falls inside the timed interval (`client_mode_async.py:1-15`).
 
 ## Cold vs warm phasing
 
@@ -49,7 +49,7 @@ Both runners follow the same shape: cold prep, one cold measurement, then `runs`
 
 ### Cold prep (untimed)
 
-Before any measurement, `prepare_cold_async` / `prepare_cold_sync` (`src/graphonauts/runner/cold.py`) run two steps: restart the container with a page-cache drop via `ContainerManager.restart_and_wait`, then reconnect the client (`cold.py:36-39`, `cold.py:42-52`). Reconnecting outside the timed window is deliberate -- the module docstring notes that skipping it would either break the first measurement on a stale socket or "fold reconnection cost into the cold timing" (`cold.py:18-22`). Neither the restart nor the reconnect is inside any `TimeMonitor` bracket.
+Before any measurement, `prepare_cold_async` (`src/graphonauts/runner/cold.py`) runs two steps: restart the container with a page-cache drop via `ContainerManager.restart_and_wait`, then reconnect the client (`cold.py::prepare_cold_async`). Reconnecting outside the timed window is deliberate -- the module docstring notes that skipping it would either break the first measurement on a stale socket or "fold reconnection cost into the cold timing" (`cold.py:18-22`). Neither the restart nor the reconnect is inside any `TimeMonitor` bracket.
 
 ### Cold measurement (one query)
 
@@ -85,4 +85,4 @@ p99 is deliberately not reported: at the default warm-run count of 50 a single-s
 
 ## Persistence
 
-The cold `RunMetric`, the warm `RunMetric` list, and the summary are assembled into a `BenchmarkResult` (`mode="client"`) and saved to the output directory (`runner/_engine.py::_assemble_result`). The `try / finally` around the measurement body guarantees the client is closed even if a query or the save step raises (`runner/_engine.py::run_async`, `runner/_engine.py::run_sync`).
+The cold `RunMetric`, the warm `RunMetric` list, and the summary are assembled into a `BenchmarkResult` (`mode="client"`) and saved to the output directory (`runner/_engine.py::_assemble_result`). The `try / finally` around the measurement body guarantees the client is closed even if a query or the save step raises (`runner/_engine.py::run_async`).

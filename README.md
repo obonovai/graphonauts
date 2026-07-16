@@ -5,7 +5,7 @@ Benchmarking framework for graph databases on the LDBC SNB Interactive workload.
 Diploma thesis project comparing **six graph databases** (Neo4j, Memgraph, ArangoDB,
 OrientDB, Dgraph, NebulaGraph) against a **PostgreSQL relational baseline**, with a
 load-only **Gremlin/TinkerGraph** adapter as an eighth engine. The same dataset and the
-same 28-query catalogue run everywhere, exercised through 19 driver/OGM client packages.
+same 28-query catalogue run everywhere, exercised through 9 async client packages.
 
 The framework is a [Typer](https://typer.tiangolo.com/) CLI. Everything is invoked with
 `uv run graphonauts <command> ...`:
@@ -146,13 +146,13 @@ drop) followed by `--runs` warm measurements.
 |--------|---------|--------|-------------|
 | `db` (positional) | -- | one of the 8 databases | Database to benchmark. |
 | `--query` | **required** | canonical id, e.g. `Q-S1` | Query to run (see [`docs/queries.md`](docs/queries.md)). |
-| `--client` | adapter's `DEFAULT_CLIENT` | client slug (see [§6](#6-databases)) | Which driver/OGM to use. |
+| `--client` | adapter's `DEFAULT_CLIENT` | client slug (see [§6](#6-databases)) | Which driver to use. |
 | `--mode` | `server` | `server`, `client` | `server` = engine-only time; `client` = end-to-end wall-clock. |
 | `--runs` | `50` | integer ≥ 1 | Warm iterations after the single cold run. |
 
 ```bash
 uv run graphonauts benchmark neo4j --query Q-S1
-uv run graphonauts benchmark neo4j --client neomodel --query Q-G1 --mode client --runs 50
+uv run graphonauts benchmark orientdb --client aiohttp_rest --query Q-G1 --mode client --runs 50
 uv run graphonauts benchmark postgres --query Q-A3 --mode server --runs 100
 ```
 
@@ -211,12 +211,12 @@ Each engine has its own `docker/<db>.compose.yml`. Bring it up with
 | Database | Compose file | Host ports | Credentials | Default client -> all clients |
 |----------|--------------|-----------|-------------|------------------------------|
 | **postgres** | `postgres.compose.yml` | `5433` -> 5432 | `graphonaut` / `password` (db `graphonaut`) | `asyncpg` |
-| **neo4j** | `neo4j.compose.yml` | `7474` (HTTP), `7687` (Bolt) | `neo4j` / `password` | `neo4j_async` -> `neo4j_async`, `neo4j_sync`, `neomodel` |
-| **memgraph** | `memgraph.compose.yml` | `7688` -> 7687 (Bolt) | `neo4j` / `password` | `neo4j_async` -> `neo4j_async`, `pymgclient`, `gqlalchemy` |
-| **arangodb** | `arangodb.compose.yml` | `8529` (HTTP/UI) | `root` / `password` | `python_arango_async` -> `python_arango_async`, `python_arango_async_pydantic`, `python_arango` |
-| **orientdb** | `orientdb.compose.yml` | `2424` (binary), `2480` (Studio/REST) | `root` / `rootpw` | `aioorient` -> `aioorient`, `aiohttp_rest`, `aioorient_ogm`, `pyorientdb` |
-| **dgraph** | `dgraph.compose.yml` | `8080` (HTTP), `9080` (gRPC); zero on `5080`/`6080` | -- (no auth) | `pydgraph_async` -> `pydgraph_async`, `pydgraph_sync` |
-| **nebulagraph** | `nebulagraph.compose.yml` | `9669` (graphd) | `root` / `nebula` | `nebula3_wrapped_async` -> `nebula3_wrapped_async`, `nebula3_sync` |
+| **neo4j** | `neo4j.compose.yml` | `7474` (HTTP), `7687` (Bolt) | `neo4j` / `password` | `neo4j_async` |
+| **memgraph** | `memgraph.compose.yml` | `7688` -> 7687 (Bolt) | `neo4j` / `password` | `neo4j_async` |
+| **arangodb** | `arangodb.compose.yml` | `8529` (HTTP/UI) | `root` / `password` | `python_arango_async` |
+| **orientdb** | `orientdb.compose.yml` | `2424` (binary), `2480` (Studio/REST) | `root` / `rootpw` | `aioorient` -> `aioorient`, `aiohttp_rest` |
+| **dgraph** | `dgraph.compose.yml` | `8080` (HTTP), `9080` (gRPC); zero on `5080`/`6080` | -- (no auth) | `pydgraph_async` |
+| **nebulagraph** | `nebulagraph.compose.yml` | `9669` (graphd) | `root` / `nebula` | `nebula3_wrapped_async` |
 | **gremlin** | `gremlin.compose.yml` | `8182` (WebSocket) | -- (no auth) | `gremlin_python_wrapped_async` (load-only) |
 
 `5433` (Postgres) and `7688` (Memgraph) are deliberately non-default host ports so they
@@ -300,7 +300,7 @@ results/
 ```
 
 A `benchmark.json` (one `BenchmarkResult`) contains `database`, `client_name`, `query_id`,
-`mode`, `api_style`, `params`, the `cold` run metric, the list of `warm` run metrics, and the
+`mode`, `params`, the `cold` run metric, the list of `warm` run metrics, and the
 `summary` stats dict. `summarize`'s `summary.csv` columns are:
 
 ```

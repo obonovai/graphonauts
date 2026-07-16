@@ -52,7 +52,7 @@ Loading is done by `nebula-importer` (v4), a Go bulk loader, invoked as a transi
 
 Why the importer rather than driver `INSERT` loops: it is the preferred native ETL for NebulaGraph (`adapters/nebulagraph/__init__.py:17-26`), reads CSVs directly over the bind mount, and performs the schema DDL and inserts itself. The importer connects to the docker-internal `graphd0:9669,graphd1:9669,graphd2:9669` addresses (`adapters/nebulagraph/__init__.py:169-173`, referenced by `importer_config.py:687`) to spread writes across all three graphd nodes.
 
-The wrapped-async style of the surrounding client is mandatory: `nebula3-python` ships only a synchronous Thrift API, so the client bridges each call via `asyncio.to_thread` (`load.py:35-38`, `adapters/nebulagraph/__init__.py:188-206`). The load path uses this client only for cluster readiness (`SHOW HOSTS`), post-load index DDL and `REBUILD INDEX`, and `SUBMIT JOB STATS` -- the bulk data movement is entirely inside the importer.
+The wrapped-async style of the surrounding client is mandatory: `nebula3-python` ships only a synchronous Thrift API, so the client bridges each call via `asyncio.to_thread` (`load.py:35-38`, `adapters/nebulagraph/__init__.py::CLIENTS`). The load path uses this client only for cluster readiness (`SHOW HOSTS`), post-load index DDL and `REBUILD INDEX`, and `SUBMIT JOB STATS` -- the bulk data movement is entirely inside the importer.
 
 ## Schema / DDL step
 

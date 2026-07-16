@@ -7,15 +7,13 @@ OGM ship as separate adapter packages under ``adapters/neo4j/``.
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 from neo4j import AsyncDriver, AsyncGraphDatabase, AsyncSession, ResultSummary
 
 
 class Neo4jClient:
     """Async Neo4j client over Bolt."""
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {

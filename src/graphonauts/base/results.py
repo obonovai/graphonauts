@@ -204,16 +204,11 @@ class BenchmarkResult:
         database: One of the keys in ``commands.DB_MODULES``
             (``"postgres"``, ``"neo4j"``, ``"memgraph"``, ...).
         client_name: Slug from the adapter's ``CLIENTS`` registry
-            (``"asyncpg"``, ``"neo4j_async"``, ``"neomodel"``,
-            ``"pyorientdb"``, ...).
+            (``"asyncpg"``, ``"neo4j_async"``, ``"aiohttp_rest"``, ...).
         query_id: Canonical query identifier (``"Q-S1"``, ``"Q-G3"``,
             ...) -- matches an entry in ``base.queries.QUERY_CATALOG``.
         mode: ``"server"`` for engine-only timing, ``"client"`` for
             end-to-end wall-clock.
-        api_style: The client class's declared ``api_style`` ClassVar
-            (``"sync"`` or ``"async"``) -- persisted so downstream
-            analysis can distinguish wrapped-sync from native-async
-            without re-querying the adapter package.
         params: Frozen copy of the canonical ``Query.params`` used for
             this invocation. Snapshotted because the catalog values can
             be re-calibrated between benchmark runs and report
@@ -231,7 +226,6 @@ class BenchmarkResult:
     client_name: str
     query_id: str
     mode: Literal["server", "client"]
-    api_style: Literal["sync", "async"]
     params: dict[str, Any]
     cold: RunMetric
     warm: list[RunMetric]
@@ -250,10 +244,9 @@ class BenchmarkResult:
         """Round-trip a saved ``benchmark.json`` back into a dataclass.
 
         Reconstructs nested ``RunMetric`` instances from their dict form.
-        ``mode`` and ``api_style`` are deserialised as plain strings and
-        narrowed back to Literal types implicitly via the dataclass
-        constructor -- the values are trusted because they were
-        validated at write time.
+        ``mode`` is deserialised as a plain string and narrowed back to its
+        Literal type implicitly via the dataclass constructor -- the value is
+        trusted because it was validated at write time.
         """
         data = json.loads(path.read_text())
         data["cold"] = RunMetric(**data["cold"])

@@ -11,12 +11,8 @@ ETL path is the ``/_api/import`` endpoint; the loader reaches it through the
 is a thin async wrapper over the same endpoint). No client-side ORM and no
 ``MATCH`` lookups are needed: deterministic ``_key`` values built from LDBC
 SNB integer IDs let edges reference their endpoints by composed ``_id``
-directly.
-
-Alongside the default async client, this adapter ships a dedicated sync
-client (``python-arango``) and a hand-rolled pydantic OGM on top of
-``python-arango-async``; see the ``CLIENTS`` registry below and
-docs/architecture.md ("Clients per database").
+directly. A single ``python_arango_async`` client is registered for this
+database.
 """
 
 from pathlib import Path
@@ -51,8 +47,6 @@ arrays on the Person document via ``str.split(';')`` in Python.
 
 CLIENTS: dict[str, str] = {
     "python_arango_async": "graphonauts.adapters.arangodb.python_arango_async.client",
-    "python_arango_async_pydantic": "graphonauts.adapters.arangodb.python_arango_async_pydantic.client",
-    "python_arango": "graphonauts.adapters.arangodb.python_arango.client",
 }
 """Registry of client adapters available for this database.
 

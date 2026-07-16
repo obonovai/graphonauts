@@ -4,8 +4,8 @@ Container: ``tinkerpop/gremlin-server:3.8.1`` brought up via
 ``docker/gremlin.compose.yml`` (WebSocket on 8182, ``g`` bound over an empty
 in-memory TinkerGraph by ``docker/gremlin/conf/graphonauts-init.groovy``).
 Driver: ``gremlinpython`` script client, bridged to the async harness via
-``asyncio.to_thread`` (the wrapped-async exception documented in
-``docs/architecture.md``, same as nebula3-python).
+``asyncio.to_thread`` (a wrapped-sync client presenting an async surface, same
+as nebula3-python).
 
 This is a load-only adapter; it loads the LDBC SNB graph into an in-memory
 TinkerGraph following the same property-graph schema contract as the Neo4j

@@ -3,13 +3,13 @@
 Matplotlib backend is forced to ``Agg`` here, before any of the
 monitor modules import ``pyplot``. The benchmark runner only saves
 PNGs to disk via ``Figure.savefig`` -- never opens an interactive
-window -- and the sync runner path drives ``plot()`` from inside
-``asyncio.to_thread``, on a worker thread. Matplotlib's default
-backend on macOS (``MacOSX``) refuses to operate off the main
-thread and emits a ``UserWarning`` followed by a hard ``NSException``
-when a worker thread tries to construct a Figure. ``Agg`` is a
-headless raster backend with no thread restriction, which is the
-right fit for this project's plot-to-file usage.
+window -- so a headless raster backend with no display dependency is
+the right fit for Docker/CI. ``Agg`` also sidesteps Matplotlib's
+default macOS backend (``MacOSX``), which refuses to operate off the
+main thread and raises a hard ``NSException`` when a Figure is
+constructed anywhere but the main thread -- a hazard given the
+worker-thread work the monitors and wrapped-async clients perform.
+``Agg`` carries no such thread restriction.
 """
 
 import matplotlib

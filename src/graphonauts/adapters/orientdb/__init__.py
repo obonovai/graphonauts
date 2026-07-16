@@ -2,10 +2,9 @@
 
 Container: ``orientdb:3.2`` brought up via ``docker/orientdb.compose.yml``.
 Driver: ``aioorient`` (project author's own async binary-protocol client,
-published on PyPI). Four clients ship and register for this database: the
-``aioorient`` binary client (the default), the ``pyorientdb`` sync client,
-the ``aiohttp_rest`` REST client, and the ``aioorient_ogm`` OGM client (see
-docs/loading/orientdb.md).
+published on PyPI). Two clients ship and register for this database: the
+``aioorient`` binary client (the default) and the ``aiohttp_rest`` REST
+client (see docs/loading/orientdb.md).
 
 The loader drives ingest directly from Python over the binary
 protocol. Vertex inserts ship as multi-row ``INSERT INTO X (cols) VALUES
@@ -71,8 +70,6 @@ into ``EMBEDDEDLIST STRING`` storage."""
 CLIENTS: dict[str, str] = {
     "aioorient": "graphonauts.adapters.orientdb.aioorient.client",
     "aiohttp_rest": "graphonauts.adapters.orientdb.aiohttp_rest.client",
-    "aioorient_ogm": "graphonauts.adapters.orientdb.aioorient_ogm.client",
-    "pyorientdb": "graphonauts.adapters.orientdb.pyorientdb.client",
 }
 """Registry of client adapters available for this database.
 

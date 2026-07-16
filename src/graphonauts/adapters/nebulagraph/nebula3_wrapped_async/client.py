@@ -1,20 +1,16 @@
 """nebula3-python wrapped as a ``BaseClientAsync``.
 
-The project rule is that sync stays sync and async stays async, with the
-explicit exception that NebulaGraph -- whose official client
-``nebula3-python`` ships no native async surface -- is bridged via
-``asyncio.to_thread``. This client is *that* bridge in the most literal
-form: the verify command's harness is async, so each nebula3 call runs on
-a worker thread to keep the asyncio loop responsive.
+NebulaGraph's official client ``nebula3-python`` ships no native async
+surface, so this client bridges every blocking call via ``asyncio.to_thread``
+to present the async surface the harness drives: the verify command's harness
+is async, so each nebula3 call runs on a worker thread to keep the asyncio loop
+responsive.
 
 This client is used by the loader for pre-importer cluster checks (``SHOW
 HOSTS`` until storaged are ONLINE), the post-importer index DDL +
 ``REBUILD INDEX`` polling, and ``SUBMIT JOB STATS``; by the verify
 command's harness for the per-entity count queries; and as the
-``nebula3_wrapped_async`` benchmark client registered in ``CLIENTS``. It
-shares the same ``nebula3-python`` underneath as the native-sync
-``nebula3_sync`` sibling, differing only in that every call is bridged
-onto the asyncio loop.
+``nebula3_wrapped_async`` benchmark client registered in ``CLIENTS``.
 
 **``SHOW STATS`` cache.** NebulaGraph's verify-time count of choice is
 ``SUBMIT JOB STATS`` (run once, asynchronously, in the loader) followed by
@@ -34,7 +30,7 @@ NebulaGraph-specific stats workflow.
 
 import asyncio
 from datetime import UTC, date, datetime
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 import nebula3.Config as nebula_config
 import nebula3.gclient.net as nebula_net
@@ -61,8 +57,6 @@ class NebulaGraphClient:
     synchronously without blocking on a TCP handshake the user has not
     explicitly initiated.
     """
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self) -> None:
         self._pool: nebula_net.ConnectionPool | None = None

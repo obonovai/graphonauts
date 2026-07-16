@@ -2,10 +2,8 @@
 
 Container: ``memgraph/memgraph:latest`` brought up via ``docker/memgraph.compose.yml``.
 Driver: Neo4j async driver (Memgraph speaks Bolt; same library as the Neo4j
-adapter, just with ``auth=None`` and a different port). Alongside that
-``neo4j_async`` client, dedicated ``pymgclient`` (raw Bolt over the official C
-library) and ``gqlalchemy`` (OGM atop pymgclient) clients ship in this adapter;
-see docs/architecture.md for the client-per-driver pattern.
+adapter, just with ``auth=None`` and a different port). The single
+``neo4j_async`` client consumes it over its native async surface.
 
 Loading uses server-side ``LOAD CSV`` with ``USING PERIODIC COMMIT n`` (see
 load.py and docs/loading/memgraph.md). Memgraph's ``LOAD CSV`` reads the
@@ -57,8 +55,6 @@ lists become Cypher list properties on Person nodes via ``split(row.email, ';')`
 
 CLIENTS: dict[str, str] = {
     "neo4j_async": "graphonauts.adapters.memgraph.neo4j_async.client",
-    "pymgclient": "graphonauts.adapters.memgraph.pymgclient.client",
-    "gqlalchemy": "graphonauts.adapters.memgraph.gqlalchemy.client",
 }
 """Registry of client adapters available for this database.
 

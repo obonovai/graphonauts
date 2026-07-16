@@ -20,11 +20,6 @@ The framework's ``MultiServerMemoryMonitor`` aggregates memory across
 zero + alpha so the load metric correctly accounts for alpha's startup
 footprint after bulk completes (alpha boots into a populated state, which
 allocates posting list buffers proportional to the dataset).
-
-The driver-comparison axis of this project also ships a sync client over
-``pydgraph.DgraphClient`` (the still-shipped synchronous surface) alongside
-this async one; that variant lives in its own ``pydgraph_sync`` subpackage
-rather than replacing the file here.
 """
 
 from pathlib import Path
@@ -78,7 +73,6 @@ ALPHA_HEALTH_INDICATORS: list[str] = [
 
 CLIENTS: dict[str, str] = {
     "pydgraph_async": "graphonauts.adapters.dgraph.pydgraph_async.client",
-    "pydgraph_sync": "graphonauts.adapters.dgraph.pydgraph_sync.client",
 }
 """Registry of client adapters available for this database.
 
@@ -93,5 +87,5 @@ under this package."""
 DEFAULT_CLIENT: str = "pydgraph_async"
 """Slug used by the benchmark command when ``--client`` is omitted.
 
-Defaults to the native-async pydgraph client; the ``pydgraph_sync`` variant
-is also registered above and is selectable via ``--client pydgraph_sync``."""
+Defaults to the native-async pydgraph client, the only client registered for
+this database."""

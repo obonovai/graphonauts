@@ -1,12 +1,10 @@
 """gremlinpython wrapped as a ``BaseClientAsync``.
 
-The "sync stays sync, async stays async" policy (see docs/architecture.md)
-allows a wrapped-async exception for drivers that ship no usable native async
-surface.
 ``gremlinpython``'s script client (``gremlin_python.driver.client.Client``)
 is blocking -- ``submit(...).all().result()`` -- and its async internals are
-private, so this client bridges every call through ``asyncio.to_thread``,
-exactly like the NebulaGraph wrapped-async client.
+private, so this client bridges every call through ``asyncio.to_thread`` to
+present the async surface the harness drives, exactly like the NebulaGraph
+wrapped-async client.
 
 The client submits Gremlin-Groovy *scripts* (not bytecode): the loader ships
 whole CSV-ingest scripts to run inside the server JVM, and the verify queries
@@ -15,7 +13,7 @@ the ``[{"count": n}]`` shape the verify harness expects.
 """
 
 import asyncio
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 # Module import (not ``from ... import Client``): commands/_common.get_client
 # discovers the adapter's client by scanning the module for the first class
@@ -34,8 +32,6 @@ class GremlinClient:
     opens the WebSocket connection pool -- is built lazily inside
     ``asyncio.to_thread`` on the first awaited call.
     """
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self) -> None:
         self._client: gremlin_driver.Client | None = None

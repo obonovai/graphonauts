@@ -64,13 +64,15 @@ class Query:
 
 
 QueryCallable = Callable[..., Awaitable[list[dict[str, Any]]] | list[dict[str, Any]]]
-"""Callable shape used by OGM adapters in lieu of a native query string.
+"""Callable shape a native query may take in lieu of a query string.
 
 The callable receives the connected client as its first positional argument
-and the canonical ``Query.params`` as keyword arguments. It returns either an
-awaitable list of records (async clients) or a plain list of records (sync
-clients). The runner dispatches on ``api_style`` to pick the appropriate
-await.
+and the canonical ``Query.params`` as keyword arguments, and returns an
+awaitable list of records. The Dgraph and NebulaGraph adapters bind every query
+this way (and OrientDB binds several) -- their wire protocols need client-side
+logic such as variable inlining, VID prefixing, or split-pipeline joins that a
+static query string cannot express -- while the other adapters bind plain query
+strings.
 """
 
 

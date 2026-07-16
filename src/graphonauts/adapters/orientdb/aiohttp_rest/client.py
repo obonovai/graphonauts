@@ -23,15 +23,13 @@ the runner's ``areconnect()`` between cold and warm is what makes
 the cold measurement honest.
 """
 
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 import aiohttp
 
 
 class OrientDBRestClient:
     """Async OrientDB client over the HTTP REST API."""
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {

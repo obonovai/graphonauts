@@ -12,7 +12,7 @@ which DB they target.
 """
 
 import re
-from typing import Any, ClassVar, Literal
+from typing import Any
 
 import asyncpg
 
@@ -21,8 +21,6 @@ _NAMED_PARAM_RE = re.compile(r"\$([a-zA-Z_][a-zA-Z_0-9]*)")
 
 class PostgresClient:
     """Async PostgreSQL client backed by an ``asyncpg`` connection pool."""
-
-    api_style: ClassVar[Literal["async"]] = "async"
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {

@@ -8,21 +8,14 @@ integer; the sibling ``ResultSet.whole_latency()`` includes client
 decode time and is not what the server-only mode wants.
 
 Dividing by 1e6 converts microseconds to seconds, matching the unit
-contract every other server timer in this project follows. The same
-engine-time channel feeds both client surfaces:
+contract every other server timer in this project follows.
 
-* The wrapped-async client (``nebula3_wrapped_async``) bridges the
-  synchronous Thrift call into the asyncio loop via
-  ``asyncio.to_thread`` inside ``afetch``; the timer simply asks the
-  client to issue the query and unpacks the returned object's
-  latency afterwards. The ``to_thread`` overhead is part of what
-  this timer reports for that surface and is itself a benchmark
-  finding (the wrapping tax).
-* The native-sync client (``nebula3_sync``) reads the same
-  ``latency_in_us`` via its ``fetch_with_latency`` helper, with no
-  ``to_thread`` step. The sync-vs-wrapped-async delta the project
-  measures is exactly the latency difference these two paths
-  surface.
+The ``nebula3_wrapped_async`` client bridges the synchronous Thrift call
+into the asyncio loop via ``asyncio.to_thread`` inside ``afetch``; the
+timer simply asks the client to issue the query and unpacks the returned
+object's ``latency_in_us`` afterwards. The ``to_thread`` overhead is part
+of what this timer reports and is itself a benchmark finding (the wrapping
+tax).
 
 The cached ``SHOW STATS`` shortcut the verify command uses (the
 ``STAT:<entity>`` sentinel) is unrelated to query timing: those are
@@ -32,7 +25,7 @@ queries always carry real nGQL strings.
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable
 from typing import Any, cast
 
 import nebula3.gclient.net as nebula_net
@@ -88,33 +81,6 @@ class NebulaGraphServerTimer:
         # serves the async path, so narrow with a cast rather than carry a
         # runtime isinstance check that's never false here.
         records = await cast(Awaitable[list[dict[str, Any]]], native_query.query(client, **params))
-        elapsed_s = time.perf_counter() - start
-        return elapsed_s, records
-
-    def measure_sync(
-        self,
-        client: Any,
-        native_query: NativeQuery,
-        params: dict[str, Any],
-    ) -> tuple[float, list[dict[str, Any]]]:
-        """Sync sibling -- ``latency_in_us`` for strings, ``perf_counter`` proxy for callables.
-
-        String-form queries route through ``client.fetch_with_latency``
-        which returns the graphd-reported microsecond latency alongside
-        the rows -- the same engine-time channel the async path uses.
-        Callable-form queries (Q-S1's VID-prefixed lookup and Q-S3's
-        client-side ISO conversion) consume the ``ResultSet`` inside
-        the callable and so are unreachable here; the fallback is the
-        same ``perf_counter`` wire-trip proxy the async sibling uses
-        for callables. Localhost Docker keeps this within a couple of
-        milliseconds of true server time for sub-millisecond queries.
-        """
-        if isinstance(native_query.query, str):
-            elapsed_s, rows = client.fetch_with_latency(native_query.query, params)
-            return cast(float, elapsed_s), cast(list[dict[str, Any]], rows)
-        start = time.perf_counter()
-        sync_callable = cast(Callable[..., list[dict[str, Any]]], native_query.query)
-        records = sync_callable(client, **params)
         elapsed_s = time.perf_counter() - start
         return elapsed_s, records
 

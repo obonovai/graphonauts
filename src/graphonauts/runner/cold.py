@@ -40,16 +40,3 @@ async def prepare_cold_async(client: Any, container_manager: ContainerManager) -
     """Restart container (with cache drop) and reconnect the async client."""
     await asyncio.to_thread(container_manager.restart_and_wait)
     await client.areconnect()
-
-
-def prepare_cold_sync(client: Any, container_manager: ContainerManager) -> None:
-    """Restart container (with cache drop) and reconnect the sync client.
-
-    Sync sibling of :func:`prepare_cold_async`. Used by the sync
-    runner when ``api_style == "sync"``. The sync runner itself is
-    invoked via ``asyncio.to_thread`` from the top-level async
-    dispatch, so a synchronous body here is the natural fit -- no
-    inner event loop needs to be threaded through.
-    """
-    container_manager.restart_and_wait()
-    client.reconnect()
